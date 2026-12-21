@@ -174,6 +174,35 @@ select,.inp{min-height:44px;border-radius:10px;border:1px solid var(--line);back
       <div class="tune" id="m-tune"></div>
     </div>
   </div>
+  <style>
+  .trsteps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:12px 0}
+  .trsteps button{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:700}
+  .trsteps button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.trsteps button.done::after{content:" ✓";color:var(--acc)}
+  .fingers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+  .fingers div{border:2px solid var(--line);border-radius:12px;text-align:center;padding:10px 4px}
+  .fingers b{display:block;font-size:34px;line-height:1}.fingers small{color:var(--mut)}
+  .fingers div.on{background:var(--acc);border-color:var(--acc);color:#fff}.fingers div.on small{color:#dff}
+  .fingers div.acc b{text-decoration:underline 3px}
+  #trg-how{padding-left:22px;margin:10px 0}#trg-how li{margin:8px 0}
+  .okline{padding:12px 14px;border-radius:10px;background:light-dark(#e7f5f4,#102a28)}
+  </style>
+  <div class="card" style="margin-top:18px" id="trg">
+    <h2>테크닉 가이드</h2>
+    <p class="mut small" style="margin:4px 0 0">한 단계씩 순서대로 하세요. 각 단계의 "예시 듣기"가 정답 소리예요. 손가락 칸이 켜지는 순서대로, 아래 "지금" 줄의 동작대로 치면 돼요.</p>
+    <div class="row" id="trg-topics" style="margin-top:12px"></div>
+    <div class="trsteps" id="trg-steps"></div>
+    <h3 id="trg-t"></h3>
+    <ol id="trg-how"></ol>
+    <div class="row" id="trg-acc"></div>
+    <div class="fingers" id="trg-f"></div>
+    <p id="trg-now" style="font-weight:700;margin:0 0 12px"></p>
+    <div class="row" style="margin-bottom:12px">
+      <button class="btn pri" data-act="trg-ex" id="trg-ex">예시 듣기</button>
+      <button class="btn" data-act="trg-set" id="trg-set">메트로놈을 이 설정으로</button>
+      <button class="btn" data-act="trg-done" id="trg-done">이 단계 완료</button>
+    </div>
+    <div class="okline" id="trg-ok"></div>
+  </div>
 </section>
 
 <style>
@@ -448,7 +477,8 @@ const LESSON=[
  ['카포와 조옮김',['카포 n프렛 + 잡는 모양 = 실제 소리는 모양보다 n반음 위. 카포 2에 G 모양이면 A장조예요.','코드를 로마 숫자로 적어 두면 어느 조로든 그대로 옮길 수 있어요. I–V–vi–IV는 C에서 C G Am F, G에서 G D Em C.','편곡 순서: 멜로디를 1·2번 줄에 → 마디마다 베이스음 → 사이에 화음 → 알함브라·카바티나식 아르페지오.']]];
 const isAc=()=>S.style==='ac'||(S.style==='alt'&&[2,4,6].includes(new Date().getDay()));
 const segTab=g=>isAc()&&(g.k==='warm'||g.k==='song')?'acoustic':g.tab;
-const segText=(k,w)=>isAc()&&k==='warm'?'1분 코드 전환 2쌍(5분) · 스트로크 패턴을 BPM 60에서 시작해 깨끗하면 올리기(5분)':isAc()&&k==='song'?w.ac:k==='warm'?'개방현 트레몰로 p-a-m-i 3분 · 슬러 3분 · C장조 스케일 4분 (치는 음 이름을 소리 내어)':k==='fb'?w.fb+(S.week===2?` — 오늘의 한 음: ${NOTE[todayPc()]}`:''):k==='th'?w.th:k==='song'?w.song:w.ear+' · 오늘 배운 것 한 줄 기록';
+const gstep=k=>{const D=(S.gdDone||{})[k]||{};return Math.min(GD[k].steps.length,Object.keys(D).filter(x=>D[x]).length+1)};
+const segText=(k,w)=>!isAc()&&k==='warm'?`메트로놈 탭 테크닉 가이드: 트레몰로 ${gstep('trem')}단계 4분 → 슬러 ${gstep('slur')}단계 3분 → 스케일 ${gstep('scale')}단계 3분. 각 단계의 예시를 먼저 듣고 지시대로`:isAc()&&k==='warm'?'1분 코드 전환 2쌍(5분) · 스트로크 패턴을 BPM 60에서 시작해 깨끗하면 올리기(5분)':isAc()&&k==='song'?w.ac:k==='warm'?'개방현 트레몰로 p-a-m-i 3분 · 슬러 3분 · C장조 스케일 4분 (치는 음 이름을 소리 내어)':k==='fb'?w.fb+(S.week===2?` — 오늘의 한 음: ${NOTE[todayPc()]}`:''):k==='th'?w.th:k==='song'?w.song:w.ear+' · 오늘 배운 것 한 줄 기록';
 
 /* ---------- 지판 그리기 ---------- */
 function fbSVG(marks,act=[1,2,3,4,5,6]){
@@ -539,8 +569,8 @@ function fbClick(s,f){pluck(OPEN[s]+f);
 
 /* ---------- 메트로놈 ---------- */
 const M={on:false,next:0,i:0,timer:null,q:[],taps:[]};
-function click(t,lvl){const c=ac(),o=c.createOscillator(),g=c.createGain();o.frequency.value=lvl===2?1650:lvl===1?1100:760;
-  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(lvl===2?.6:lvl===1?.4:.18,t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+.05);o.connect(g).connect(c.destination);o.start(t);o.stop(t+.06)}
+function click(t,lvl,dst){const c=ac(),o=c.createOscillator(),g=c.createGain();o.frequency.value=lvl===2?1650:lvl===1?1100:760;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(lvl===2?.6:lvl===1?.4:.18,t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+.05);o.connect(g).connect(dst||c.destination);o.start(t);o.stop(t+.06)}
 function sched(){const c=ac(),m=S.met,step=60/m.bpm/m.sub;while(M.next<c.currentTime+.12){const beat=Math.floor(M.i/m.sub)%m.beats,onBeat=M.i%m.sub===0;
   click(M.next,onBeat?(beat===0&&m.acc?2:1):0);if(onBeat)M.q.push({t:M.next,b:beat});M.next+=step;M.i++}}
 function draw(){if(!M.on)return;const c=ac();while(M.q.length&&M.q[0].t<=c.currentTime){const b=M.q.shift().b;document.querySelectorAll('#m-dots span').forEach((d,i)=>d.className=i===b?'a'+(i===0&&S.met.acc?' first':''):'')}requestAnimationFrame(draw)}
@@ -549,6 +579,97 @@ function setBpm(v){S.met.bpm=Math.max(30,Math.min(240,Math.round(v)));renderMet(
 function renderMet(){const m=S.met;$('m-bpm').textContent=m.bpm;$('m-range').value=m.bpm;$('m-beats').value=m.beats;$('m-sub').value=m.sub;$('m-acc').setAttribute('aria-pressed',m.acc);
   $('m-subinfo').textContent=m.sub>1?`클릭 ${m.bpm*m.sub}회/분`:'';
   $('m-dots').innerHTML=Array.from({length:m.beats},()=>'<span></span>').join('')}
+const E1=64,P=(m,c)=>({m,c,g:.3,a:'오른손으로 치기'}),H=(m,c)=>({m,c,g:.19,a:'해머링 · 왼손 손가락을 내리꽂기'}),L=(m,c)=>({m,c,g:.19,a:'풀링 · 왼손 손가락으로 줄을 걸어 뜯기'}),RS={m:null};
+const pairs=(ps,fn)=>ps.flatMap(([a,b])=>fn(a,b));
+const SCN=[[48,'C','5번 줄 3프렛','약지(3)'],[50,'D','4번 줄 개방',''],[52,'E','4번 줄 2프렛','중지(2)'],[53,'F','4번 줄 3프렛','약지(3)'],[55,'G','3번 줄 개방',''],[57,'A','3번 줄 2프렛','중지(2)'],[59,'B','2번 줄 개방',''],[60,'C','2번 줄 1프렛','검지(1)'],[62,'D','2번 줄 3프렛','약지(3)'],[64,'E','1번 줄 개방',''],[65,'F','1번 줄 1프렛','검지(1)'],[67,'G','1번 줄 3프렛','약지(3)']];
+const scEv=()=>[...SCN,...SCN.slice(0,-1).reverse()].map((x,k)=>({m:x[0],c:k%2,g:.3,a:`${x[1]} · ${x[2]}${x[3]?' · 왼손 '+x[3]:''} · 오른손 ${k%2?'m':'i'}`}));
+const tremEv=st=>Array.from({length:st.sub*8},(_,k)=>{const f=k%4,accd=st.acc&&'pami'[f]===TRG.acc;return{m:f?64:45,c:f,g:f===0?.34:accd?.42:.2,a:f?`${'pami'[f]} · 1번 줄`:'p · 5번 줄'}});
+const GD={
+ trem:{n:'트레몰로',cells:[['p','엄지 · 5번 줄'],['a','약지 · 1번 줄'],['m','중지 · 1번 줄'],['i','검지 · 1번 줄']],steps:[
+  {t:'1단계 · 손 모양 잡기 (메트로놈 없이)',bpm:40,sub:2,click:false,ev:tremEv,how:['엄지(p)는 5번 줄 개방현 A, 약지(a)·중지(m)·검지(i)는 1번 줄 개방현 E에 올려요. 왼손은 쓰지 않아요.','치는 순서는 p → a → m → i, 그리고 다시 p. 엄지 한 번, 1번 줄 세 번이에요.','아주 천천히 10번 반복해요. 손가락은 손바닥 쪽으로 짧게 당기고 손목과 팔은 움직이지 않아요.','예시를 먼저 들어보세요. 낮은 음 하나 다음에 높은 음 세 개가 나와요.'],ok:'통과 기준: 10번 동안 네 음의 크기가 비슷하고 손목이 흔들리지 않으면 2단계로 가요.'},
+  {t:'2단계 · 8분음표: 딸깍 하나에 한 음',bpm:60,sub:2,click:true,ev:tremEv,how:['"메트로놈을 이 설정으로"를 누르면 BPM 60, 8분음표가 돼요. 큰 딸깍과 작은 딸깍이 번갈아 나와요.','딸깍 하나에 한 음씩 쳐요. 큰 딸깍에 p, 작은 딸깍에 a, 다음 큰 딸깍에 m, 작은 딸깍에 i.','즉 p-a | m-i | p-a | m-i … 로 박 하나에 두 음이 들어가요.','2분 동안 멈추지 않아요. 틀려도 다음 딸깍에 맞춰 이어가요.'],ok:'통과 기준: 2분 내내 내 소리가 딸깍과 겹쳐서 딸깍이 묻혀 들리면 3단계로 가요.'},
+  {t:'3단계 · 16분음표: 박 하나에 p-a-m-i',bpm:50,sub:4,click:true,ev:tremEv,how:['BPM 50, 16분음표로 맞춰요. 큰 딸깍 한 번에 작은 딸깍 세 번, 모두 네 번 울려요.','큰 딸깍에 반드시 p(엄지)가 같이 나와야 해요. 이어지는 작은 딸깍 세 번에 a-m-i.','4마디(16박)를 연속으로 깨끗하게 치면 BPM을 4 올려요. 틀리면 4 내려요.','하루에 10분 이상 하지 않아요. 손이 뻣뻣해지면 그날은 멈춰요.'],ok:'통과 기준: BPM 70에서 4마디가 깨끗하면 4단계로 가요. 며칠 걸려도 정상이에요.'},
+  {t:'4단계 · 약한 손가락 강세 연습',bpm:56,sub:4,click:true,acc:true,ev:tremEv,how:['3단계와 같은 16분음표에서 한 손가락만 일부러 세게 쳐요.','순서대로 1분씩: a만 세게 → m만 세게 → i만 세게. 아래 버튼으로 예시를 바꿔 들어보세요.','강세 손가락은 줄을 더 깊이 당기고, 나머지는 평소처럼 쳐요. 박자는 그대로예요.','보통 a(약지)가 가장 약해요. a 강세는 2분으로 늘려도 좋아요.'],ok:'통과 기준: 세 손가락 모두 박자를 흔들지 않고 강세를 줄 수 있으면 5단계로 가요.'},
+  {t:'5단계 · 녹음해서 고르기 확인',bpm:60,sub:4,click:true,ev:tremEv,how:['마이크 탭 → 트레몰로 분석 → 8초를 고르고 "녹음해서 분석"을 눌러요.','메트로놈 소리가 마이크에 들어가지 않게 이어폰을 끼거나 메트로놈을 꺼요.','3단계에서 깨끗했던 속도로 첫 음을 p로 시작해 계속 쳐요.','"간격 흔들림"이 10% 미만이면 합격, 6% 미만이면 아주 고른 소리예요. 가장 늦게 들어온 손가락은 4단계로 돌아가 강세 연습을 더 해요.'],ok:'통과 기준: 흔들림 10% 미만. 결과를 기록 탭에 적어 두면 주마다 비교할 수 있어요.'},
+  {t:'6단계 · 알함브라에 적용',bpm:52,sub:4,click:true,ev:tremEv,how:['이제 개방현 대신 곡의 음으로 쳐요. 엄지는 악보의 베이스 음, a-m-i는 멜로디 음 하나를 세 번 반복해요.','속도는 3단계에서 깨끗했던 BPM보다 8 낮게 시작해요.','왼손 코드가 바뀌는 순간 엄지가 늦어지기 쉬워요. 코드가 바뀌는 두 마디만 따로 4번씩 반복해요.','한 프레이즈(4마디)가 깨끗하면 BPM을 4 올려요.'],ok:'통과 기준: 첫 프레이즈 4마디를 멈추지 않고 칠 수 있으면 성공. 이후에는 3~5단계를 워밍업으로 계속해요.'}]},
+ slur:{n:'슬러',cells:[['1','검지'],['2','중지'],['3','약지'],['4','새끼']],steps:[
+  {t:'1단계 · 해머링 온 (낮은 음 → 높은 음)',bpm:60,sub:2,click:false,ev:()=>pairs([[1,2],[1,2],[1,2],[2,3],[2,3],[2,3],[3,4],[3,4]],(a,b)=>[P(E1+a,a-1),H(E1+b,b-1)]),how:[
+   '1번 줄에서 해요. 왼손 검지(1)로 1프렛을 누르고 오른손 i로 한 번 쳐요. 이게 첫 음 F예요.',
+   '소리가 울리는 동안, 중지(2)를 2프렛 바로 뒤(프렛 쇠 바로 왼쪽)에 손가락 끝으로 "망치처럼" 빠르게 내리꽂아요. 오른손은 치지 않아요. 이게 둘째 음 F♯이에요.',
+   '중지는 줄에서 1~2cm 위에서 출발해요. 너무 높이 들면 늦고, 너무 낮으면 힘이 약해요. 손가락 관절을 굽힌 채로, 손톱 바로 아래 끝부분으로 떨어뜨려요.',
+   '검지는 계속 누르고 있어요. 검지를 떼면 줄이 끊겨요.',
+   '목표는 둘째 음이 첫 음만큼 크게 들리는 거예요. 작게 들리면 내리꽂는 속도를 더 빠르게 하세요(힘을 더 주는 게 아니라 빠르게).',
+   '1-2(1→2프렛)를 10번, 2-3(2→3프렛, 중지→약지)을 10번, 3-4(3→4프렛, 약지→새끼)를 10번. 예시에서 큰 소리가 오른손, 작은 소리가 해머링이에요.'],ok:'통과 기준: 세 조합 모두 둘째 음이 첫 음의 절반 이상 크기로 또렷하게 들리면 2단계로 가요.'},
+  {t:'2단계 · 풀링 오프 (높은 음 → 낮은 음)',bpm:60,sub:2,click:false,ev:()=>pairs([[1,2],[1,2],[1,2],[2,3],[2,3],[2,3],[3,4],[3,4]],(a,b)=>[P(E1+b,b-1),L(E1+a,a-1)]),how:[
+   '1번 줄에서 검지(1)는 1프렛, 중지(2)는 2프렛을 동시에 눌러요. 두 손가락 다 처음부터 누르고 있는 게 핵심이에요.',
+   '오른손으로 쳐서 2프렛 F♯을 울려요.',
+   '중지를 그냥 들어 올리지 말고, 손가락 끝으로 줄을 살짝 걸어서 바닥 쪽(1번 줄 바깥쪽, 손바닥 방향)으로 뜯듯이 떼요. 왼손으로 줄을 "튕기는" 거예요. 그러면 1프렛 F가 울려요.',
+   '그냥 떼면 소리가 거의 안 나요. 반드시 줄을 걸어 당겨야 해요.',
+   '줄을 너무 세게 당기면 음이 올라가거나(벤딩) 옆 줄을 건드려요. 손가락 끝이 1~2mm만 줄을 잡아끄는 느낌이에요. 2번 줄 이상에서 할 때는 뜯은 손가락이 바로 아래 줄(더 가는 줄)에 살짝 닿아 멈춰도 괜찮아요.',
+   '2→1, 3→2, 4→3 조합을 각각 10번.'],ok:'통과 기준: 풀링한 음이 쳐서 낸 음과 거의 같은 크기로 들리면 3단계로 가요.'},
+  {t:'3단계 · 해머링 + 풀링 이어서 (한 번 치고 세 음)',bpm:50,sub:4,click:true,ev:()=>pairs([[1,2],[1,2],[2,3],[2,3],[3,4],[3,4],[1,3],[1,4]],(a,b)=>[P(E1+a,a-1),H(E1+b,b-1),L(E1+a,a-1),RS]),how:[
+   '오른손으로 한 번만 치고, 왼손으로만 두 음을 더 만들어요: 낮은 음(치기) → 높은 음(해머링) → 낮은 음(풀링).',
+   'BPM 50, 16분음표로 맞춰요. 큰 딸깍에 치기, 다음 딸깍에 해머링, 그다음 딸깍에 풀링, 네 번째 딸깍은 쉬어요.',
+   '조합 순서: 1-2-1을 2박, 2-3-2를 2박, 3-4-3을 2박, 마지막으로 1-3-1, 1-4-1(손가락 벌리기).',
+   '세 음이 모두 딸깍에 정확히 맞아야 해요. 해머링이 빨리 들어가는 실수가 가장 흔해요. 딸깍을 기다렸다가 내리꽂으세요.'],ok:'통과 기준: 2분 동안 세 음 모두 딸깍과 겹치면 4단계로 가요.'},
+  {t:'4단계 · 박마다 반복 (1-2-1-2)',bpm:60,sub:4,click:true,ev:()=>pairs([[1,2],[1,2],[2,3],[2,3],[3,4],[3,4],[1,2],[1,2]],(a,b)=>[P(E1+a,a-1),H(E1+b,b-1),L(E1+a,a-1),H(E1+b,b-1)]),how:[
+   '박마다 오른손으로 한 번 치고, 그 박 안의 나머지 세 음은 왼손으로만 만들어요: 치기-해머-풀-해머.',
+   'BPM 60, 16분음표. 큰 딸깍 = 오른손, 작은 딸깍 세 번 = 해머-풀-해머.',
+   '두 손가락 조합마다 1분씩: 1-2, 2-3, 3-4.',
+   '4마디가 깨끗하면 BPM +4. 3-4(약지-새끼) 조합은 다른 조합보다 BPM을 8 낮춰서 해요.'],ok:'통과 기준: 세 조합 모두 BPM 72에서 깨끗하면 5단계로 가요.'},
+  {t:'5단계 · 네 손가락 연결과 모든 줄',bpm:60,sub:4,click:true,ev:()=>{const g=(o)=>[P(o,0),H(o+1,1),H(o+2,2),H(o+3,3),P(o+3,3),L(o+2,2),L(o+1,1),L(o,0)];return[...g(60),...g(64),...g(60),...g(64)]},how:[
+   '5포지션(5~8프렛)에서 해요. 손가락 간격이 좁아서 1포지션보다 쉬워요. 검지 5프렛, 중지 6, 약지 7, 새끼 8.',
+   '올라가기: 검지 음을 한 번 치고 → 중지·약지·새끼를 차례로 해머링. 한 번 치고 네 음이에요.',
+   '내려가기: 네 손가락을 모두 누른 채 새끼 음을 치고 → 새끼·약지·중지를 차례로 풀링. 풀링할 때 다음 손가락은 이미 눌려 있어야 해요.',
+   '예시는 3번 줄과 2번 줄이에요. 실제로는 6번 줄부터 1번 줄까지 한 줄씩 해요.',
+   '익숙해지면 1포지션(1~4프렛)으로 내려와요. 손가락을 더 벌려야 해서 어려워져요.'],ok:'통과 기준: 6개 줄 모두 올라가기·내려가기가 고른 크기로 되면 6단계로 가요.'},
+  {t:'6단계 · 꾸밈음(트릴)과 곡에 적용',bpm:60,sub:4,click:true,ev:()=>Array.from({length:4},()=>[P(65,0),H(66,1),L(65,0),H(66,1),L(65,0),RS,RS,RS]).flat(),how:[
+   '트릴: 한 번 치고 해머-풀-해머-풀을 빠르게 이어요. 예시는 2박에 한 번씩 나와요.',
+   '악보에서 서로 다른 음 두 개 이상을 곡선(⌒)이 묶고 있으면 슬러예요. 첫 음만 오른손으로 치고 나머지는 왼손으로 만들어요. 올라가면 해머링, 내려가면 풀링이에요.',
+   '같은 음 두 개를 묶은 곡선은 슬러가 아니라 붙임줄이에요(한 번 치고 길게).',
+   '아스투리아스 중간부와 카바티나에 슬러가 자주 나와요. 그 마디만 골라 3단계 속도부터 시작해요.',
+   '곡에서 가장 흔한 실수는 슬러 음이 작아서 멜로디가 끊겨 들리는 거예요. 녹음해서 들어보고, 작으면 1~2단계로 돌아가 크기 연습을 해요.'],ok:'통과 기준: 곡에 나오는 슬러를 녹음해서 들었을 때 끊김 없이 이어지면 성공. 이후 4~5단계를 워밍업으로 계속해요.'}]},
+ scale:{n:'스케일',cells:[['i','검지'],['m','중지']],steps:[
+  {t:'1단계 · C장조 1포지션 자리 익히기',bpm:50,sub:1,click:true,ev:scEv,how:[
+   '5번 줄 3프렛 C에서 시작해요. 손 위치는 1포지션이에요. 검지=1프렛, 중지=2프렛, 약지=3프렛 담당.',
+   '순서: C(5번 줄 3프렛, 약지) → D(4번 줄 개방) → E(4번 줄 2프렛, 중지) → F(4번 줄 3프렛, 약지) → G(3번 줄 개방) → A(3번 줄 2프렛, 중지) → B(2번 줄 개방) → C(2번 줄 1프렛, 검지) → D(2번 줄 3프렛, 약지) → E(1번 줄 개방) → F(1번 줄 1프렛, 검지) → G(1번 줄 3프렛, 약지).',
+   'G까지 올라갔다가 같은 자리로 C까지 내려와요.',
+   '예시에서 아래 "지금" 줄에 음 이름과 자리가 나와요. 처음엔 화면을 보면서 따라 하세요.'],ok:'통과 기준: 화면을 안 보고 올라갔다 내려올 수 있으면 2단계로 가요.'},
+  {t:'2단계 · 오른손 i-m 교대 + 아포얀도',bpm:60,sub:2,click:true,ev:scEv,how:[
+   '오른손은 검지(i)와 중지(m)를 번갈아 써요: i-m-i-m… 같은 손가락을 두 번 연속 쓰지 않아요. 줄을 옮길 때도 교대를 지켜요.',
+   '아포얀도(레스트 스트로크): 줄을 친 손가락이 그대로 바로 위의 굵은 줄에 닿아 멈춰요. 예를 들어 2번 줄을 치면 손가락이 3번 줄에 기대요. 소리가 크고 단단해져요.',
+   'BPM 60, 8분음표. 딸깍 하나에 한 음.',
+   '왼손 손가락은 다음 음을 위해 미리 준비해요. 개방현을 칠 때 다음 손가락이 이미 줄 위에 떠 있어야 해요.'],ok:'통과 기준: 4번 왕복하는 동안 i-m 교대가 한 번도 안 깨지면 3단계로 가요.'},
+  {t:'3단계 · 음 이름을 소리 내어 말하기',bpm:60,sub:1,click:true,ev:scEv,how:[
+   'BPM 60, 4분음표. 한 박에 한 음을 치면서 동시에 음 이름을 소리 내어 말해요: "도, 레, 미…"가 아니라 "C, D, E…"로.',
+   '말이 손보다 늦으면 BPM을 50으로 내려요.',
+   '익숙해지면 눈을 감고 해요. 지판 위치와 음 이름이 머릿속에서 연결돼요.',
+   '이 단계가 지판 암기와 바로 이어지는 연습이에요.'],ok:'통과 기준: 눈을 감고 말하면서 2번 왕복할 수 있으면 4단계로 가요.'},
+  {t:'4단계 · 속도 올리기',bpm:60,sub:2,click:true,ev:scEv,how:[
+   'BPM 60, 8분음표에서 시작해요. 4번 왕복이 깨끗하면 BPM +4.',
+   'BPM 100을 넘으면 16분음표 BPM 50으로 바꿔서 다시 올려요.',
+   '빨라질수록 아포얀도 대신 알아이레(손가락이 다른 줄에 닿지 않고 손바닥 쪽으로 빠지는 방식)로 바꿔도 돼요.',
+   '속도보다 i-m 교대와 고른 음량이 먼저예요. 소리가 흔들리면 바로 4 내려요.'],ok:'통과 기준: 16분음표 BPM 70에서 깨끗하면 완료. 이후 다른 조성(G장조, A단조)으로 넓혀요.'}]}};
+const TRG={k:'trem',i:0,acc:'a',on:false,g:null,timer:null,q:[]};
+function gd(){S.gdDone||={trem:{...(S.trDone||{})},slur:{},scale:{}};return S.gdDone}
+function renderTrg(){const G=GD[TRG.k],st=G.steps[TRG.i],D=gd()[TRG.k];
+  $('trg-topics').innerHTML=Object.entries(GD).map(([k,g])=>`<button class="chip" data-act="trg-topic" data-k="${k}" aria-pressed="${TRG.k===k}">${g.n}</button>`).join('');
+  $('trg-steps').innerHTML=G.steps.map((_,i)=>`<button data-act="trg-step" data-i="${i}" aria-pressed="${i===TRG.i}" class="${D[i]?'done':''}">${i+1}단계</button>`).join('');
+  $('trg-steps').style.gridTemplateColumns=`repeat(${G.steps.length},minmax(0,1fr))`;
+  $('trg-t').textContent=st.t+(st.click?` · BPM ${st.bpm}, ${['','4분음표','8분음표','','16분음표'][st.sub]}`:'');
+  $('trg-how').innerHTML=st.how.map(x=>`<li>${x}</li>`).join('');$('trg-ok').textContent=st.ok;
+  $('trg-acc').innerHTML=st.acc?'<label>강세 손가락</label>'+['a','m','i'].map(f=>`<button class="chip" data-act="trg-acc" data-f="${f}" aria-pressed="${TRG.acc===f}">${f} 세게</button>`).join(''):'';
+  $('trg-f').style.gridTemplateColumns=`repeat(${G.cells.length},minmax(0,1fr))`;
+  $('trg-f').innerHTML=G.cells.map(([f,l])=>`<div class="${st.acc&&TRG.acc===f?'acc':''}"><b>${f}</b><small>${l}</small></div>`).join('');
+  if(!TRG.on)$('trg-now').textContent='예시를 누르면 여기에 지금 할 동작이 나와요.';
+  $('trg-set').hidden=!st.click;$('trg-done').textContent=D[TRG.i]?'완료 표시 지우기':'이 단계 완료';$('trg-ex').textContent=TRG.on?'정지':'예시 듣기'}
+function trgStop(){TRG.on=false;clearInterval(TRG.timer);try{TRG.g?.disconnect()}catch(e){}document.querySelectorAll('#trg-f div').forEach(d=>d.classList.remove('on'));renderTrg()}
+function trgPlay(){if(TRG.on)return trgStop();if(M.on)metToggle();const st=GD[TRG.k].steps[TRG.i],c=ac(),step=60/st.bpm/st.sub,t0=c.currentTime+.15,ev=st.ev(st);
+  TRG.g=c.createGain();TRG.g.connect(c.destination);TRG.q=[];
+  ev.forEach((e,k)=>{const t=t0+k*step;if(st.click)click(t,k%st.sub===0?1:0,TRG.g);if(e.m!=null){pluck(e.m,t,e.g,TRG.g);TRG.q.push({t,e})}});
+  TRG.on=true;renderTrg();const end=t0+ev.length*step+.3;
+  TRG.timer=setInterval(()=>{const now=c.currentTime;let cur=null;while(TRG.q.length&&TRG.q[0].t<=now)cur=TRG.q.shift().e;
+    if(cur){document.querySelectorAll('#trg-f div').forEach((d,i)=>d.classList.toggle('on',i===cur.c));$('trg-now').textContent='지금: '+cur.a}if(now>end)trgStop()},15)}
 const TUNE=[[40,'E','6번'],[45,'A','5번'],[50,'D','4번'],[55,'G','3번'],[59,'B','2번'],[64,'E','1번']];
 
 /* ---------- 이론 ---------- */
@@ -791,7 +912,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   else if(a==='fb-skip'){fbNew();renderFb()}
   else if(a==='fb-save'){if(F.mode==='explore'||!F.n)return toast('저장할 결과가 아직 없어요');const st=fbStats();S.fbHist.unshift({date:today(),mode:F.mode,n:st.n,acc:st.acc,avg:st.avg});S.fbHist=S.fbHist.slice(0,40);save();renderFb();toast('저장했어요')}
   else if(a==='fb-clear'){F.n=F.ok=F.miss=0;F.times=[];renderFb()}
-  else if(a==='m-go')metToggle();
+  else if(a==='trg-topic'){if(TRG.on)trgStop();TRG.k=d.k;const D=gd()[d.k];TRG.i=Math.min(GD[d.k].steps.length-1,Object.keys(D).filter(x=>D[x]).length);renderTrg()}
+  else if(a==='trg-step'){if(TRG.on)trgStop();TRG.i=+d.i;renderTrg()}
+  else if(a==='trg-acc'){TRG.acc=d.f;if(TRG.on)trgStop();renderTrg()}
+  else if(a==='trg-ex')trgPlay();
+  else if(a==='trg-set'){const st=GD[TRG.k].steps[TRG.i];S.met.bpm=st.bpm;S.met.sub=st.sub;S.met.beats=4;S.met.acc=true;save();renderMet();toast(`BPM ${st.bpm}, ${['','4분음표','8분음표','','16분음표'][st.sub]}로 맞췄어요. 위의 시작을 누르세요`);$('m-bpm').scrollIntoView({behavior:'smooth',block:'center'})}
+  else if(a==='trg-done'){const D=gd()[TRG.k];D[TRG.i]=!D[TRG.i];if(D[TRG.i]&&TRG.i<GD[TRG.k].steps.length-1){TRG.i++;toast('다음 단계로 넘어갔어요')}save();renderTrg();renderToday()}
+  else if(a==='m-go'){if(TRG.on)trgStop();metToggle()}
   else if(a==='m-add')setBpm(S.met.bpm+ +d.v);
   else if(a==='m-tap'){const n=performance.now();M.taps=M.taps.filter(t=>n-t<2500);M.taps.push(n);if(M.taps.length>1){const iv=(M.taps.at(-1)-M.taps[0])/(M.taps.length-1);setBpm(60000/iv)}}
   else if(a==='m-acc'){S.met.acc=!S.met.acc;renderMet();save()}
@@ -874,7 +1001,7 @@ function start(d){let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))
   S.ac={prog:'G D Em C',bpm:70,pat:'folk',best:{},cca:'G',ccb:'C',brs:'E',...S.ac};S.ac.best||={};S.style||='alt';
   $('br-root').innerHTML=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'].map(r=>`<option value="${r}">${nice(r)}</option>`).join('');$('br-root').value='F';renderAc();
   $('m-tune').innerHTML=TUNE.map(([m,n,s])=>`<button data-act="tune" data-m="${m}">${n}<small>${s} 줄</small></button>`).join('');
-  fillForm();renderMet();renderTh();renderLog();applyWeek(S.week||1);route()}
+  {const D=gd().trem;TRG.i=Math.min(5,Object.keys(D).filter(k=>D[k]).length)}fillForm();renderMet();renderTrg();renderTh();renderLog();applyWeek(S.week||1);route()}
 const hot=window.claude?.hot;
 try{hot?.snapshot?.(()=>({S}))}catch(e){}
 hot?.ready?hot.ready(start):start(hot?.data??{});
